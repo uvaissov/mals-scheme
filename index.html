@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="ru">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Схема станции</title>
+    <style>
+      * { margin: 0; padding: 0; box-sizing: border-box; }
+      html, body { width: 100%; height: 100%; overflow: hidden; background: #1a1a2e; }
+      #app { width: 100%; height: 100%; }
+      canvas { display: block; }
+
+      /* Легенда */
+      #legend {
+        position: fixed;
+        top: 16px;
+        right: 16px;
+        background: rgba(0, 0, 0, 0.8);
+        border: 1px solid #444;
+        border-radius: 8px;
+        padding: 12px 16px;
+        color: #fff;
+        font-family: Arial, sans-serif;
+        font-size: 14px;
+        z-index: 1000;
+      }
+      #legend h3 {
+        margin-bottom: 10px;
+        font-size: 16px;
+        border-bottom: 1px solid #444;
+        padding-bottom: 6px;
+      }
+      .legend-item {
+        display: flex;
+        align-items: center;
+        margin: 6px 0;
+      }
+      .legend-icon {
+        width: 24px;
+        height: 20px;
+        margin-right: 10px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+      }
+      /* Линия для рельсов */
+      .legend-line {
+        width: 24px;
+        height: 3px;
+        border-radius: 1px;
+      }
+      /* Стрелка (развилка) с анимацией */
+      .legend-switch {
+        font-size: 18px;
+        font-weight: bold;
+        display: inline-block;
+        position: relative;
+        width: 20px;
+        height: 20px;
+      }
+      .legend-switch .arrow-left,
+      .legend-switch .arrow-right {
+        position: absolute;
+        left: 0;
+        top: 0;
+        animation: switchArrow 10s infinite;
+      }
+      .legend-switch .arrow-right {
+        animation-delay: 5s;
+        opacity: 0;
+      }
+      @keyframes switchArrow {
+        0%, 45% { opacity: 1; }
+        50%, 95% { opacity: 0; }
+        100% { opacity: 1; }
+      }
+      /* Круг для светофоров */
+      .legend-circle-light {
+        width: 12px;
+        height: 12px;
+        border-radius: 50%;
+      }
+      /* Текст для названий путей */
+      .legend-text {
+        font-weight: bold;
+        font-size: 14px;
+      }
+      .legend-label {
+        white-space: nowrap;
+      }
+
+      /* Подсказка управления */
+      #controls-hint {
+        position: fixed;
+        bottom: 16px;
+        left: 16px;
+        background: rgba(0, 0, 0, 0.7);
+        border-radius: 6px;
+        padding: 8px 12px;
+        color: #888;
+        font-family: Arial, sans-serif;
+        font-size: 12px;
+        z-index: 1000;
+      }
+
+      /* Поиск */
+      #search-container {
+        position: fixed;
+        top: 16px;
+        left: 16px;
+        z-index: 1000;
+        font-family: Arial, sans-serif;
+      }
+      #search-input {
+        width: 280px;
+        padding: 10px 14px;
+        font-size: 14px;
+        border: 1px solid #444;
+        border-radius: 8px;
+        background: rgba(0, 0, 0, 0.8);
+        color: #fff;
+        outline: none;
+      }
+      #search-input:focus {
+        border-color: #4a90d9;
+      }
+      #search-input::placeholder {
+        color: #888;
+      }
+      #search-results {
+        position: absolute;
+        top: 100%;
+        left: 0;
+        width: 280px;
+        max-height: 300px;
+        overflow-y: auto;
+        background: rgba(0, 0, 0, 0.95);
+        border: 1px solid #444;
+        border-top: none;
+        border-radius: 0 0 8px 8px;
+        display: none;
+      }
+      #search-results.active {
+        display: block;
+      }
+      .search-item {
+        padding: 10px 14px;
+        cursor: pointer;
+        border-bottom: 1px solid #333;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .search-item:hover {
+        background: rgba(74, 144, 217, 0.3);
+      }
+      .search-item:last-child {
+        border-bottom: none;
+      }
+      .search-item-type {
+        font-size: 11px;
+        padding: 2px 6px;
+        border-radius: 4px;
+        background: #333;
+        color: #aaa;
+      }
+      .search-item-type.switch { background: #ffa500; color: #000; }
+      .search-item-type.light { background: #4a90d9; color: #fff; }
+      .search-item-type.track { background: #ffff00; color: #000; }
+      .search-item-name {
+        color: #fff;
+        flex: 1;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+
+    <div id="search-container">
+      <input type="text" id="search-input" placeholder="Поиск (стрелка, светофор, путь)..." autocomplete="off">
+      <div id="search-results"></div>
+    </div>
+
+    <div id="legend">
+      <h3>Легенда</h3>
+      <div class="legend-item">
+        <div class="legend-icon">
+          <div class="legend-line" style="background: #4a90d9;"></div>
+        </div>
+        <span class="legend-label">Рельсы</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-icon">
+          <span class="legend-switch" style="color: #ffa500;">
+            <span class="arrow-left">⇠</span>
+            <span class="arrow-right">⇢</span>
+          </span>
+        </div>
+        <span class="legend-label">Стрелка обычная</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-icon">
+          <span class="legend-switch" style="color: #9b59b6;">
+            <span class="arrow-left">⇠</span>
+            <span class="arrow-right">⇢</span>
+          </span>
+        </div>
+        <span class="legend-label">Стрелка сбрасывающая</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-icon">
+          <div class="legend-circle-light" style="background: #4a90d9;"></div>
+        </div>
+        <span class="legend-label">Светофор маневровый</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-icon">
+          <div class="legend-circle-light" style="background: #00ff00;"></div>
+        </div>
+        <span class="legend-label">Светофор поездной</span>
+      </div>
+      <div class="legend-item">
+        <div class="legend-icon">
+          <span class="legend-text" style="color: #ffff00;">1П</span>
+        </div>
+        <span class="legend-label">Название пути</span>
+      </div>
+    </div>
+
+    <div id="controls-hint">
+      Drag - перемещение | Scroll - масштаб
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
